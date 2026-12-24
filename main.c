@@ -5,7 +5,7 @@
  * College: Kavikulaguru Institute of Technology and Science (KITS), Ramtek
  * Branch: CSE (AI/ML)
  *
- * This version is configured for In-Semester 1: five subjects, each out of 20.
+ * This version is configured for MS1 or MS2: up to five subjects, each out of 20.
  * It calculates results, ranks students by percentage, and displays statistics.
  *
  * Student records are kept in memory for the current run only.
@@ -21,7 +21,6 @@
 #define SUBJECT_COUNT 5
 #define NAME_LENGTH 60
 #define MAX_MARKS_PER_SUBJECT 20
-#define TOTAL_MAX_MARKS (SUBJECT_COUNT * MAX_MARKS_PER_SUBJECT)
 /* Example threshold only: 35% of 20 = 7. Confirm official exam rules. */
 #define PASS_MARKS_PER_SUBJECT 7
 
@@ -43,11 +42,91 @@ typedef struct {
     int roll_number; /* Sequence number 1-72; displayed as CS26001-CS26072. */
     char name[NAME_LENGTH];
     int marks[SUBJECT_COUNT];
+    int maximum;
     int total;
     float percentage;
     char grade[3];
     int passed;
 } Student;
+
+enum { NA = -1, ABSENT = -2 };
+static int exam;
+
+/* Each exam follows the CSV order: CS, PSC, AA, BE, BEE. */
+static const struct {
+    int roll;
+    char name[NAME_LENGTH];
+    int marks[2][SUBJECT_COUNT];
+} records[] = {
+    {1, "SURAKSHA RAHUL SHAMKUWAR", {{19, NA, 18, NA, 11}, {19, NA, 8, NA, 5}}},
+    {2, "AGRAVI SANJAY KHOBRAGADE", {{17, NA, 17, NA, 7}, {18, NA, 8, NA, 8}}},
+    {3, "MADHAVI RAVINDRA MAHAJAN", {{17, NA, 18, NA, 13}, {19, NA, 16, NA, 13}}},
+    {4, "DEEPAK SUBHASH SAYWANKAR", {{7, NA, 1, NA, 5}, {6, NA, 5, NA, 3}}},
+    {5, "DIKSHANT GRISMAKUMAR CHOURE", {{7, NA, 2, NA, 1}, {10, NA, 0, NA, 1}}},
+    {6, "MAYURI UMESH VAIDYA", {{2, NA, 1, NA, 0}, {7, NA, 0, NA, 2}}},
+    {7, "ALOK SURESH PATLE", {{18, NA, 20, NA, 14}, {19, NA, 20, NA, 11}}},
+    {8, "SAMIKSHA RAJENDRA BURBANDE", {{ABSENT, NA, 9, NA, 1}, {12, NA, 3, NA, 5}}},
+    {9, "RITAKSHI KISHOR KALE", {{16, NA, 14, NA, 10}, {18, NA, 4, NA, 8}}},
+    {10, "SUJAL SHAILESH MENGHARE", {{10, NA, 17, NA, 10}, {15, NA, 14, NA, 7}}},
+    {11, "GAURI SURESH NARNAWARE", {{8, NA, 4, NA, 3}, {15, NA, 2, NA, 1}}},
+    {12, "MAHI PRABHAKAR KURVE", {{16, NA, 15, NA, 5}, {19, NA, 17, NA, 4}}},
+    {13, "GITESH RAJESH CHOLE", {{14, NA, 9, NA, 4}, {13, NA, 2, NA, 5}}},
+    {14, "BUSHRA KAYYUM SHEIKH", {{18, NA, 20, NA, 6}, {18, NA, 13, NA, 7}}},
+    {15, "SHUBH SHRIRAM KULLARKAR", {{4, NA, 0, NA, 0}, {4, NA, 0, NA, 0}}},
+    {16, "PRERNA NARAYAN CHAUDHARI", {{18, NA, 18, NA, 7}, {17, NA, 11, NA, 12}}},
+    {17, "RUDRAKSH PRASAD KIMMATKAR", {{13, NA, 20, NA, 8}, {16, NA, 4, NA, 6}}},
+    {18, "KIRAN HARIDAS WADANDRE", {{8, NA, 4, NA, 2}, {13, NA, 5, NA, 1}}},
+    {19, "NITIN NANDKISHOR BHOSKAR", {{11, NA, 0, NA, 0}, {5, NA, 0, NA, 7}}},
+    {20, "TRIFUL SHRIBHAGAWAN BAHE", {{6, NA, 0, NA, 1}, {4, NA, 3, NA, 0}}},
+    {21, "PRANJAL RAJESH KAREMORE", {{19, NA, 16, NA, 12}, {19, NA, 18, NA, 10}}},
+    {22, "KRUSHNA RAJU THAKARE", {{17, NA, 15, NA, 15}, {19, NA, 16, NA, 11}}},
+    {23, "RUPALI BALKRUSHNA KOLHE", {{19, NA, 20, NA, 13}, {19, NA, 19, NA, 11}}},
+    {24, "HIMANI DHANESHWAR PIPREWAR", {{18, NA, 19, NA, 8}, {19, NA, 19, NA, 10}}},
+    {25, "FALGUNI KISHOR MEGHARE", {{11, NA, 8, NA, 6}, {16, NA, 6, NA, 4}}},
+    {26, "LAVANYA ABHAY BARDE", {{13, NA, 20, NA, 7}, {19, NA, 11, NA, 8}}},
+    {27, "DEVYANI CHANDRASHEKHAR WANJARI", {{11, NA, 7, NA, 4}, {18, NA, 9, NA, 7}}},
+    {28, "RUSHIKESH RAVJI GOBADE", {{14, NA, 1, NA, 3}, {13, NA, 0, NA, 1}}},
+    {29, "BHIMANSHU PRAMOD PATIL", {{9, NA, 10, NA, 2}, {19, NA, 8, NA, 3}}},
+    {30, "SAMRUDDHI SANJAY BORADE", {{17, NA, 19, NA, 12}, {19, NA, 18, NA, 8}}},
+    {31, "SHIMPLY PREMDAS MESHRAM", {{8, NA, 0, NA, 0}, {14, NA, 6, NA, 0}}},
+    {32, "PURVA ARJUN BAWANKULE", {{14, NA, 17, NA, 11}, {15, NA, 16, NA, 3}}},
+    {33, "NANDINI SUBHASH GHATOLE", {{12, NA, 14, NA, 9}, {19, NA, 18, NA, 9}}},
+    {34, "MANSI MAHIPAL GAJBHIYE", {{19, NA, 20, NA, 8}, {19, NA, 20, NA, 14}}},
+    {35, "NIDHI GANGADHAR MESHRAM", {{ABSENT, NA, ABSENT, NA, ABSENT}, {ABSENT, NA, ABSENT, NA, ABSENT}}},
+    {36, "DEVDATT SURYAJI SHINDE", {{ABSENT, NA, 0, NA, ABSENT}, {8, NA, 0, NA, ABSENT}}},
+    {37, "TANUSRI MANOJ TODASE", {{9, NA, 10, NA, 2}, {13, NA, 6, NA, 3}}},
+    {38, "KARTIK KISAN SHENDE", {{16, NA, 16, NA, 6}, {16, NA, 17, NA, 8}}},
+    {39, "VASHESH WASUDEO MADANKAR", {{11, NA, 7, NA, 5}, {13, NA, 6, NA, 3}}},
+    {41, "VRUSHABH VASANT DOIFODE", {{15, NA, 17, NA, 10}, {18, NA, 15, NA, 3}}},
+    {42, "AADITYA DEVENDRA LOKHANDE", {{15, NA, 20, NA, 7}, {18, NA, 15, NA, 4}}},
+    {44, "YASH RATAN BAWANKULE", {{6, NA, 0, NA, 1}, {8, NA, 6, NA, 0}}},
+    {45, "PRATIKSHA RAJENDRA SAKORE", {{16, NA, 4, NA, 4}, {17, NA, 2, NA, 2}}},
+    {46, "PURVESH HARICHANDRA YELAME", {{7, NA, 7, NA, 1}, {10, NA, 4, NA, 1}}},
+    {47, "VEDANT ARJUN BAHE", {{6, NA, 0, NA, 0}, {16, NA, 0, NA, 3}}},
+    {48, "SAKSHI KAILASH FUNDE", {{11, NA, 3, NA, 1}, {15, NA, 2, NA, 1}}},
+    {49, "SIDDHIK CHANDRASHEKHAR SANGODE", {{16, NA, 12, NA, 0}, {18, NA, 0, NA, 5}}},
+    {50, "DEVANSH SANJAY VISHWAKARMA", {{13, NA, 5, NA, 0}, {13, NA, 6, NA, 5}}},
+    {51, "OM VIKAS CHAUDHARI", {{14, NA, 14, NA, 0}, {10, NA, 6, NA, 2}}},
+    {52, "VIRAG AMAR SHAMBHARKAR", {{16, 20, 14, 16, 7}, {13, 19, 9, NA, 5}}},
+    {53, "AKSHAT VIVEK BANTE", {{12, NA, 5, NA, 3}, {17, NA, 5, NA, 4}}},
+    {54, "SAMIKSHA DEVIDAS SONTAKKE", {{11, NA, 6, NA, 1}, {17, NA, 7, NA, 4}}},
+    {55, "SHREYASH JAYANT KHOBRAGADE", {{8, NA, 4, NA, 0}, {16, NA, 11, NA, 2}}},
+    {56, "SAHIL NEMICHAND DHEKWAR", {{7, NA, 11, NA, 1}, {15, NA, 9, NA, 1}}},
+    {57, "ASHWIN SHEELKUMAR TIWARI", {{ABSENT, NA, 6, NA, 4}, {15, NA, 7, NA, 2}}},
+    {58, "VEDANT BHUPENDRA RAHATE", {{9, NA, 0, NA, 0}, {8, NA, 0, NA, 0}}},
+    {59, "AAYUSHI SHIVKUMAR GADRE", {{9, NA, 9, NA, 1}, {12, NA, 5, NA, 2}}},
+    {61, "PRASHANT BALKRUSHNA TIWADE", {{16, 19, 20, 12, 17}, {16, 20, 20, NA, 11}}},
+    {62, "SPANDAN SUNIL NAVHADE", {{14, NA, 18, NA, 13}, {19, NA, 19, NA, 9}}},
+    {63, "VEDANT ASHOK DENDURKAR", {{15, NA, 15, NA, 2}, {19, NA, 10, NA, 5}}},
+    {64, "ARYA VIJAY JAIN", {{14, NA, 17, NA, 0}, {19, NA, 18, NA, 9}}},
+    {65, "SIDDHESH VAIBHAV MANEKAR", {{17, NA, 17, NA, 7}, {19, NA, 1, NA, 1}}},
+    {66, "ZEESHAN AHMAD ABRAR AHMAD FAROOQUI", {{7, NA, 11, NA, 0}, {10, NA, 6, NA, 0}}},
+    {67, "SRUSHTI NARSING BASATWAR", {{11, NA, 11, NA, 5}, {15, NA, 5, NA, 4}}},
+    {68, "AYUSH RAJESH SHARMA", {{8, NA, 5, NA, 4}, {17, NA, 6, NA, 0}}},
+    {70, "AHEIBAM NELSON SINGH", {{19, NA, 17, NA, 15}, {19, NA, 16, NA, 7}}},
+    {71, "DHAMMADEEP ROSHAN WAWARE", {{12, NA, 6, NA, 6}, {15, NA, 5, NA, 6}}},
+    {72, "ARYA MAHESH POKALE", {{9, NA, 0, NA, 0}, {14, NA, 8, NA, 1}}},
+};
 
 static Student students[MAX_STUDENTS];
 static int student_count = 0;
@@ -159,18 +238,23 @@ static int find_student_index(int roll_number) {
 }
 
 static void calculate_result(Student *student) {
+    student->maximum = 0;
     student->total = 0;
     student->passed = 1;
 
     for (int i = 0; i < SUBJECT_COUNT; i++) {
-        student->total += student->marks[i];
+        if (student->marks[i] == NA) continue;
+        student->maximum += MAX_MARKS_PER_SUBJECT;
+        /* Absences earn zero and fall below the pass threshold. */
+        if (student->marks[i] != ABSENT)
+            student->total += student->marks[i];
         if (student->marks[i] < PASS_MARKS_PER_SUBJECT) {
             student->passed = 0;
         }
     }
 
     student->percentage =
-        (float)student->total / TOTAL_MAX_MARKS * 100.0f;
+        (float)student->total / student->maximum * 100.0f;
 
     if (!student->passed) {
         strcpy(student->grade, "F");
@@ -210,12 +294,17 @@ static void print_student_details(const Student *student) {
     printf("---------------------------------------------\n");
 
     for (int i = 0; i < SUBJECT_COUNT; i++) {
+        if (student->marks[i] < 0) {
+            printf("%s (%s): %s\n", subjects[i].code, subjects[i].name,
+                   student->marks[i] == NA ? "NA" : "ABSENT");
+            continue;
+        }
         printf("%s (%s): %d/%d\n",
                subjects[i].code, subjects[i].name, student->marks[i],
                MAX_MARKS_PER_SUBJECT);
     }
 
-    printf("Total: %d/%d\n", student->total, TOTAL_MAX_MARKS);
+    printf("Total: %d/%d\n", student->total, student->maximum);
     printf("Percentage: %.2f%%\n", student->percentage);
     printf("Grade: %s\n", student->grade);
     printf("Result: %s\n", student->passed ? "PASS" : "FAIL");
@@ -244,15 +333,22 @@ static void add_student(void) {
 
     read_student_name(new_student.name, sizeof(new_student.name));
 
-    printf("\nIn-Semester 1: enter marks out of %d for each subject.\n",
+    printf("\nEnter marks out of %d for each assessed subject.\n",
            MAX_MARKS_PER_SUBJECT);
     for (int i = 0; i < SUBJECT_COUNT; i++) {
         char prompt[180];
-        snprintf(prompt, sizeof(prompt), "%s - %s: ",
+        snprintf(prompt, sizeof(prompt), "%s - %s (-1 for NA, -2 for ABSENT): ",
                  subjects[i].code, subjects[i].name);
-        new_student.marks[i] = read_int_range(prompt, 0, MAX_MARKS_PER_SUBJECT);
+        new_student.marks[i] = read_int_range(prompt, ABSENT, MAX_MARKS_PER_SUBJECT);
     }
 
+    int assessed = 0;
+    for (int i = 0; i < SUBJECT_COUNT; i++)
+        if (new_student.marks[i] != NA) assessed++;
+    if (!assessed) {
+        puts("At least one assessed subject is required.");
+        return;
+    }
     calculate_result(&new_student);
     students[student_count] = new_student;
     student_count++;
@@ -295,7 +391,7 @@ static void display_rank_list(void) {
         const Student *student = &students[order[i]];
         printf("%-6d CS26%03d %-22.22s %3d/%-5d %10.2f%% %-7s %-7s\n",
                get_rank(student), student->roll_number, student->name,
-               student->total, TOTAL_MAX_MARKS, student->percentage,
+               student->total, student->maximum, student->percentage,
                student->grade, student->passed ? "PASS" : "FAIL");
     }
 }
@@ -324,12 +420,12 @@ static void show_class_summary(void) {
         return;
     }
 
-    int total_marks = 0;
+    float sum_percentages = 0;
     int passed_count = 0;
     int topper_index = 0;
 
     for (int i = 0; i < student_count; i++) {
-        total_marks += students[i].total;
+        sum_percentages += students[i].percentage;
 
         if (students[i].passed) {
             passed_count++;
@@ -341,7 +437,7 @@ static void show_class_summary(void) {
     }
 
     float class_average =
-        (float)total_marks / (student_count * TOTAL_MAX_MARKS) * 100.0f;
+        sum_percentages / student_count;
     float pass_percentage =
         (float)passed_count / student_count * 100.0f;
 
@@ -372,19 +468,20 @@ static void show_project_info(void) {
 
     printf("\nProject rules\n");
     printf("-------------\n");
-    printf("In-Semester 1: five subjects, each out of %d marks.\n",
+    printf("MS1 or MS2: up to five subjects, each out of %d marks.\n",
            MAX_MARKS_PER_SUBJECT);
-    printf("Maximum total: %d marks.\n", TOTAL_MAX_MARKS);
+    puts("NA is excluded. ABSENT scores zero.");
     printf("Branch roll-number range: CS26001 to CS26072 (72 students).\n");
     printf("Example pass threshold: at least %d/%d in each subject.\n",
            PASS_MARKS_PER_SUBJECT, MAX_MARKS_PER_SUBJECT);
     printf("Grades: A+ (90+), A (80+), B (70+), C (60+), D (50+), E (35+), F (failed subject).\n");
     printf("Pass and grade rules are examples, not official KITS rules.\n");
-    printf("Records remain in memory and are cleared when the program exits.\n");
+    printf("Added records are cleared when the program exits.\n");
 }
 
 static void show_menu(void) {
     printf("\nKITS Student Rank Calculator\n");
+    printf("MS%d | %d students\n", exam + 1, student_count);
     printf("1. Add student marks\n");
     printf("2. View class rank list\n");
     printf("3. Search by roll number\n");
@@ -397,6 +494,15 @@ int main(void) {
     printf("KITS Student Rank Calculator\n");
     printf("CSE (AI/ML) | KITS Ramtek\n");
     printf("Roll numbers supported: CS26001 to CS26072\n");
+
+    exam = read_int_range("Select exam (1 = MS1, 2 = MS2): ", 1, 2) - 1;
+    for (size_t i = 0; i < sizeof(records) / sizeof(records[0]); i++) {
+        Student *student = &students[student_count++];
+        student->roll_number = records[i].roll;
+        strcpy(student->name, records[i].name);
+        memcpy(student->marks, records[i].marks[exam], sizeof(student->marks));
+        calculate_result(student);
+    }
 
     for (;;) {
         show_menu();
